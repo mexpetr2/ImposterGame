@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!nginx.conf
+!index.html
+!style.css
+!*.js
+!manifest.webmanifest
+!icons

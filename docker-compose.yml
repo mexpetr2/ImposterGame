@@ -1,0 +1,14 @@
+# L'imposteur sur le NAS (UGOS Pro > Docker > Projet > Créer, coller ce fichier).
+# Nginx Proxy Manager publie ensuite le site vers http://IP-locale-du-NAS:8090
+services:
+  imposteur:
+    image: ghcr.io/mexpetr2/impostergame:latest
+    pull_policy: always
+    container_name: imposteur
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    # Private jokes gardées sur le NAS, hors de GitHub.
+    # Créer d'abord le fichier private-jokes.js à cet endroit, puis décommenter :
+    # volumes:
+    #   - /volume1/docker/imposteur/private-jokes.js:/usr/share/nginx/html/private-jokes.js:ro
