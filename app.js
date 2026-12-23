@@ -5,8 +5,7 @@ import {
 } from './game.js';
 
 const STORE = 'imposteur.v1';
-const COLORS = ['#ff8fb1', '#ffc94a', '#7cc8ff', '#ff9a5c', '#c3a6ff', '#8ce0b0', '#f2ef7d', '#6fe0e0'];
-const ROLE = { civil: 'un civil', impostor: 'un imposteur', white: 'Mr White' };
+const ROLE = { civil: 'un civil', impostor: 'un imposteur', white: 'Mr\u00a0White' };
 const ROLE_SHORT = { civil: 'Civil', impostor: 'Imposteur', white: 'Mr White' };
 
 const state = {
@@ -47,6 +46,19 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
+const ICONS = { remove: 'M6 6l12 12M18 6L6 18', minus: 'M5 12h14', plus: 'M5 12h14M12 5v14' };
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
 const app = document.getElementById('app');
 
 function go(changes = {}) {
@@ -58,8 +70,7 @@ function go(changes = {}) {
 }
 
 const title = (text, props = {}) => h('h1', { tabIndex: -1, ...props }, text);
-const longest = (text) => Math.max(4, ...text.split(/[\s-]+/).map((w) => w.length));
-const color = (player) => COLORS[player.color % COLORS.length];
+const longest = (text) => Math.max(4, ...text.split(/[ -]+/).map((w) => w.length));
 const inGame = (id) => state.game.players.find((p) => p.id === id);
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
@@ -71,24 +82,28 @@ function playersScreen() {
     autocomplete: 'off', autocapitalize: 'words', enterKeyHint: 'done',
   });
   const error = h('p', { className: 'error', role: 'alert' });
-  const list = h('ul', { className: 'tags' });
+  const list = h('ul', { className: 'list' });
+  const count = h('span', {});
+  const card = h('div', { className: 'card' }, h('div', { className: 'row' }, h('h2', {}, 'Joueurs'), count), list);
   const next = h('button', { className: 'primary push', onclick: () => go({
     screen: 'settings', settings: clampSettings(state.players.length, state.settings),
   }) });
 
   // Seule la liste est redessinée, pour que le clavier du téléphone reste ouvert.
   const draw = () => {
-    list.replaceChildren(...state.players.map((p) => h('li', { className: 'tag', '--c': color(p) },
+    list.replaceChildren(...state.players.map((p) => h('li', {},
       h('span', {}, p.name),
-      h('button', { ariaLabel: `Retirer ${p.name}`, onclick: () => {
+      h('button', { className: 'remove', ariaLabel: `Retirer ${p.name}`, onclick: () => {
         state.players = state.players.filter((q) => q !== p);
         error.textContent = '';
         save();
         draw();
-      } }, '×'))));
+      } }, icon('remove')))));
+    count.textContent = state.players.length;
+    card.hidden = !state.players.length;
     const missing = MIN_PLAYERS - state.players.length;
     next.disabled = missing > 0;
-    next.textContent = missing > 0 ? `Encore ${plural(missing, 'joueur')}` : `Continuer à ${state.players.length}`;
+    next.textContent = missing > 0 ? `Encore ${plural(missing, 'joueur')}` : 'Continuer';
   };
 
   const add = (event) => {
@@ -97,11 +112,7 @@ function playersScreen() {
     error.textContent = result.error ?? '';
     input.focus();
     if (result.error) return;
-    // Première couleur libre, pour que deux voisins se distinguent même après un retrait.
-    const taken = state.players.map((p) => p.color);
-    const free = COLORS.findIndex((_, i) => !taken.includes(i));
-    const chosen = free >= 0 ? free : state.players.length % COLORS.length;
-    state.players.push({ id: state.nextId++, name: result.name, color: chosen });
+    state.players.push({ id: state.nextId++, name: result.name });
     input.value = '';
     save();
     draw();
@@ -109,12 +120,12 @@ function playersScreen() {
 
   draw();
   return h('section', { className: 'screen' },
-    h('header', { className: 'cover' }, title("L'imposteur"), h('div', { className: 'eyes', ariaHidden: 'true' }, h('i'), h('i'))),
     h('div', { className: 'stack' },
-      h('h2', {}, 'Qui joue ?'),
-      h('form', { className: 'add', onsubmit: add }, input, h('button', {}, 'Ajouter')),
-      error),
-    list,
+      title("L'imposteur"),
+      h('p', {}, "Tout le monde reçoit le même mot, sauf l'imposteur. Démasquez-le.")),
+    h('form', { className: 'add', onsubmit: add }, input, h('button', {}, 'Ajouter')),
+    error,
+    card,
     next);
 }
 
@@ -123,7 +134,7 @@ function playersScreen() {
 function settingsScreen() {
   const count = state.players.length;
   const max = maxInfiltrators(count);
-  const summary = h('p', { className: 'soft', role: 'status' });
+  const summary = h('p', { role: 'status' });
   const steppers = {};
 
   // Quand le maximum est atteint, ajouter un rôle retire un joueur de l'autre rôle.
@@ -138,14 +149,14 @@ function settingsScreen() {
   };
 
   const stepper = (key, label) => {
-    const minus = h('button', { ariaLabel: `Moins de ${label}`, onclick: () => change(key, -1) }, '−');
+    const minus = h('button', { ariaLabel: `Moins de ${label}`, onclick: () => change(key, -1) }, icon('minus'));
     const value = h('output', {});
-    const plus = h('button', { ariaLabel: `Plus de ${label}`, onclick: () => change(key, 1) }, '+');
+    const plus = h('button', { ariaLabel: `Plus de ${label}`, onclick: () => change(key, 1) }, icon('plus'));
     steppers[key] = { minus, value, plus };
     return h('div', { className: 'row' }, h('h2', {}, label), h('div', { className: 'stepper' }, minus, value, plus));
   };
 
-  const knowsHint = h('p', { className: 'soft' });
+  const knowsHint = h('p', {});
   const start = h('button', { className: 'primary', onclick: startGame });
 
   const draw = () => {
@@ -184,12 +195,13 @@ function settingsScreen() {
   });
 
   const view = h('section', { className: 'screen' },
-    title(`${count} joueurs`),
-    h('div', { className: 'stack' }, stepper('impostors', 'Imposteurs'), stepper('whites', 'Mr White'), summary),
-    h('div', { className: 'stack' },
+    h('div', { className: 'stack' }, title('Réglages'), summary),
+    h('div', { className: 'card stack' },
+      stepper('impostors', 'Imposteurs'),
+      stepper('whites', 'Mr White'),
       h('label', { className: 'row switch' }, h('h2', {}, "L'imposteur connaît son rôle"), knows),
       knowsHint),
-    h('div', { className: 'stack' }, h('h2', {}, 'Mots'), h('div', { className: 'tags' }, categories)),
+    h('div', { className: 'card' }, h('h2', {}, 'Catégories de mots'), h('div', { className: 'choices' }, categories)),
     h('div', { className: 'stack push' },
       start,
       h('button', { className: 'link', onclick: () => go({ screen: 'players' }) }, 'Changer les joueurs')));
@@ -210,37 +222,46 @@ function startGame() {
 /* ---------- Distribution ---------- */
 
 function secretFor(player) {
-  if (player.role === 'white') {
-    return [h('p', {}, 'Tu es'), h('div', { className: 'big', '--len': 5 }, 'Mr White'),
-      h('p', {}, "Tu n'as pas de mot. Écoute les indices et fais semblant.")];
-  }
+  const white = player.role === 'white';
+  const word = white ? ROLE.white : player.word;
   const role = player.role === 'impostor' ? 'Tu es imposteur. Ton mot :' : 'Tu es dans les civils. Ton mot :';
-  return [h('p', {}, state.game.knows ? role : 'Ton mot :'),
-    h('div', { className: 'big', '--len': longest(player.word) }, player.word)];
+  const letter = white ? 'W' : player.word[0];
+  return [
+    h('span', { className: 'corner', ariaHidden: 'true' }, letter),
+    h('span', { className: 'corner', ariaHidden: 'true' }, letter),
+    h('p', {}, white ? 'Tu es' : state.game.knows ? role : 'Ton mot :'),
+    h('div', { className: 'big', '--len': longest(word) }, word),
+    white && h('p', {}, "Tu n'as pas de mot. Écoute les indices et fais semblant."),
+  ].filter(Boolean);
 }
 
 function secretScreen(player, { footer, doneLabel, onDone }) {
-  const secret = h('div', { className: 'secret', ariaLive: 'polite' });
-  const done = h('button', { className: 'secondary', disabled: true, onclick: onDone }, doneLabel);
-  const stage = h('div', { className: 'stage' }, secret,
-    h('div', { className: 'shutter' },
-      h('p', {}, 'Passe le téléphone à'),
-      title(player.name, { className: 'big', '--len': longest(player.name) }),
-      footer && h('p', { className: 'count' }, footer)));
-  const view = h('section', { className: 'deal', '--c': color(player) }, stage);
+  const secret = h('div', { className: 'face front', ariaLive: 'polite' });
+  const done = h('button', { className: 'secondary unseen', onclick: onDone }, doneLabel);
+  const lead = h('p', { className: 'lead' });
+  const play = h('div', { className: 'play' }, h('div', { className: 'flip' },
+    h('div', { className: 'face back' }, h('div', { className: 'pattern' },
+      h('div', { className: 'name' }, title(player.name, { className: 'big', '--len': longest(player.name) })))),
+    secret));
 
+  const label = (opened) => {
+    lead.textContent = opened ? `Ta carte, ${player.name}` : 'Passe le téléphone à';
+    hold.textContent = opened ? 'Relâcher pour cacher' : 'Maintenir pour voir ta carte';
+  };
   // Le mot n'existe dans la page que pendant l'appui.
   let clearing;
   const open = () => {
     clearTimeout(clearing);
     secret.replaceChildren(...secretFor(player));
-    stage.classList.add('open');
-    done.disabled = false;
+    play.classList.add('open');
+    done.classList.remove('unseen');
+    label(true);
   };
   const close = () => {
-    if (!stage.classList.contains('open')) return;
-    stage.classList.remove('open');
-    clearing = setTimeout(() => secret.replaceChildren(), 200);
+    if (!play.classList.contains('open')) return;
+    play.classList.remove('open');
+    label(false);
+    clearing = setTimeout(() => secret.replaceChildren(), 220);
   };
   const isPress = (e) => e.key === ' ' || e.key === 'Enter';
   const hold = h('button', {
@@ -250,11 +271,12 @@ function secretScreen(player, { footer, doneLabel, onDone }) {
     onkeydown: (e) => { if (isPress(e)) { e.preventDefault(); if (!e.repeat) open(); } },
     onkeyup: (e) => { if (isPress(e)) close(); },
     oncontextmenu: (e) => e.preventDefault(),
-  }, 'Maintiens pour voir ton mot');
+  });
   hideSecret = close;
+  label(false);
 
-  view.append(h('div', { className: 'deal-actions' }, hold, done));
-  return view;
+  return h('section', { className: 'screen deal' }, lead, play, footer && h('p', {}, footer),
+    h('div', { className: 'stack' }, hold, done));
 }
 
 let hideSecret = () => {};
@@ -264,7 +286,7 @@ function dealScreen() {
   const { players } = state.game;
   const last = state.dealIndex === players.length - 1;
   return secretScreen(players[state.dealIndex], {
-    footer: `${state.dealIndex + 1} sur ${players.length}`,
+    footer: `Joueur ${state.dealIndex + 1} sur ${players.length}`,
     doneLabel: last ? 'Commencer la partie' : "J'ai vu, joueur suivant",
     onDone: () => go(last ? { screen: 'round' } : { dealIndex: state.dealIndex + 1 }),
   });
@@ -293,8 +315,11 @@ const quit = () => ask('Arrêter la partie ?', 'Les rôles de cette partie seron
 
 function voteList(players, onPick) {
   return h('ul', { className: 'votes' }, players.map((p) =>
-    h('li', {}, h('button', { '--c': color(p), onclick: () => onPick(p) }, p.name))));
+    h('li', {}, h('button', { onclick: () => onPick(p) }, p.name))));
 }
+
+const roleList = (players) => h('ul', { className: 'list' },
+  players.map((p) => h('li', {}, h('span', {}, p.name), h('span', {}, ROLE_SHORT[p.role]))));
 
 function roundScreen() {
   const { players, starterId } = state.game;
@@ -303,10 +328,10 @@ function roundScreen() {
   return h('section', { className: 'screen' },
     h('div', { className: 'stack' },
       title(`${inGame(starterId).name} commence`),
-      h('p', { className: 'soft' }, "Chacun donne un indice sur son mot, à tour de rôle. Débattez, votez, puis touchez le joueur éliminé.")),
+      h('p', {}, 'Donnez chacun un indice sur votre mot. Votez, puis touchez le joueur éliminé.')),
     voteList(alive, (p) => ask(`Éliminer ${p.name} ?`, 'Son rôle sera montré à tout le monde.', `Éliminer ${p.name}`,
       () => go({ screen: 'out', outId: p.id, missed: null, game: eliminate(state.game, p.id) }))),
-    gone.length > 0 && h('ul', { className: 'gone' }, gone.map((p) => h('li', {}, h('s', {}, p.name), `, ${ROLE[p.role]}`))),
+    gone.length > 0 && h('div', { className: 'card' }, h('div', { className: 'row' }, h('h2', {}, 'Éliminés')), roleList(gone)),
     h('div', { className: 'stack push' },
       h('button', { className: 'secondary', onclick: () => go({ screen: 'forgot' }) }, "Quelqu'un a oublié son mot"),
       h('button', { className: 'link', onclick: quit }, 'Arrêter la partie')));
@@ -330,8 +355,8 @@ function outScreen() {
     go(won ? { screen: 'end', won } : { screen: 'round' });
   };
 
-  const parts = [h('div', { className: 'stack' },
-    h('p', {}, `${player.name}, c'était`),
+  const parts = [h('div', { className: `card role stack${guessing ? '' : ' push'}` },
+    h('p', { className: 'lead' }, `${player.name}, c'était`),
     title(ROLE[player.role], { className: 'big', '--len': longest(ROLE[player.role]) }))];
 
   if (guessing) {
@@ -349,10 +374,10 @@ function outScreen() {
     h('button', { className: 'primary' }, 'Proposer ce mot'),
     h('button', { type: 'button', className: 'secondary', onclick: () => go({ missed: '' }) }, 'Je ne sais pas')));
   } else {
-    if (state.missed) parts.push(h('p', {}, `« ${state.missed} », ce n'était pas le mot des civils.`));
+    if (state.missed) parts.push(h('p', { className: 'lead' }, `« ${state.missed} », ce n'était pas le mot des civils.`));
     parts.push(h('button', { className: 'primary push', onclick: next }, winner(state.game) ? 'Voir le résultat' : 'Tour suivant'));
   }
-  return h('section', { className: 'screen reveal', '--c': color(player) }, parts);
+  return h('section', { className: 'screen' }, parts);
 }
 
 /* ---------- Fin ---------- */
@@ -365,10 +390,10 @@ function endScreen() {
   const text = { civils: 'Les civils gagnent', white: 'Mr White gagne', infiltres }[state.won];
   return h('section', { className: 'screen' },
     title(text),
-    h('dl', { className: 'words' },
+    h('dl', { className: 'card words' },
       h('div', {}, h('dt', {}, 'Mot des civils'), h('dd', {}, pair.civil)),
       has('impostor') && h('div', {}, h('dt', {}, "Mot de l'imposteur"), h('dd', {}, pair.impostor))),
-    h('ul', { className: 'roles' }, players.map((p) => h('li', {}, h('span', {}, p.name), h('span', {}, ROLE_SHORT[p.role])))),
+    h('div', { className: 'card' }, h('div', { className: 'row' }, h('h2', {}, 'Les rôles')), roleList(players)),
     h('div', { className: 'stack push' },
       h('button', { className: 'primary', onclick: startGame }, 'Rejouer'),
       h('button', { className: 'secondary', onclick: () => go({ screen: 'settings', game: null }) }, 'Changer les réglages')));
