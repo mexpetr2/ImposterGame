@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  maxInfiltrators, clampSettings, checkName, pickPair, createGame,
+  maxInfiltrators, clampSettings, checkName, checkPair, pickPair, createGame,
   eliminate, winner, guessMatches,
 } from '../game.js';
 
@@ -32,6 +32,24 @@ test('checkName refuse les noms vides et les doublons', () => {
   assert.ok(checkName('   ', list).error);
   assert.ok(checkName('LÉA', list).error);
   assert.ok(checkName('Zoé', players(20)).error);
+});
+
+test('checkPair nettoie les deux mots', () => {
+  assert.deepEqual(checkPair('  tarte   aux pommes ', 'écharpe', []).pair, ['Tarte aux pommes', 'Écharpe']);
+});
+
+test('checkPair refuse les mots vides, illisibles ou identiques', () => {
+  assert.ok(checkPair('Plage', '  ', []).error);
+  assert.ok(checkPair('', 'Plage', []).error);
+  assert.ok(checkPair('Plage', '???', []).error);
+  assert.ok(checkPair('Le chat', 'CHATS', []).error);
+});
+
+test('checkPair refuse une combinaison déjà là, dans un sens ou dans l\'autre', () => {
+  const list = [['Plage', 'Piscine']];
+  assert.ok(checkPair('plage', 'piscine', list).error);
+  assert.ok(checkPair('Piscine', 'La plage', list).error);
+  assert.ok(checkPair('Plage', 'Lac', list).pair);
 });
 
 test('createGame distribue les bons rôles et les bons mots', () => {

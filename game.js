@@ -103,6 +103,23 @@ function normalize(text) {
   return words.map((w) => (w.length > 3 ? w.replace(/[sx]$/, '') : w)).join('');
 }
 
+// Vérifie une combinaison écrite par les joueurs. `pairs` : toutes celles qui existent déjà.
+export function checkPair(rawA, rawB, pairs) {
+  const pair = [rawA, rawB].map((raw) => {
+    const word = raw.trim().replace(/\s+/g, ' ');
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  });
+  if (!pair[0] || !pair[1]) return { error: 'Écris les deux mots.' };
+  const [a, b] = pair.map(normalize);
+  if (!a || !b) return { error: 'Chaque mot doit contenir des lettres ou des chiffres.' };
+  if (a === b) return { error: 'Les deux mots doivent être différents.' };
+  const exists = pairs.some((p) => {
+    const [c, d] = p.map(normalize);
+    return (a === c && b === d) || (a === d && b === c);
+  });
+  return exists ? { error: 'Cette combinaison existe déjà.' } : { pair };
+}
+
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {

@@ -1,6 +1,6 @@
 import { CATEGORIES } from './words.js';
 import {
-  MIN_PLAYERS, checkName, clampSettings, createGame, eliminate,
+  MIN_PLAYERS, checkName, checkPair, clampSettings, createGame, eliminate,
   guessMatches, maxInfiltrators, pickPair, winner,
 } from './game.js';
 
@@ -14,6 +14,7 @@ const state = {
   nextId: 1,
   settings: { impostors: 1, whites: 0, knows: false },
   hiddenCategories: [],
+  pairs: [], // combinaisons ajoutées par les joueurs, gardées sur ce téléphone
   used: [],
   game: null,
   dealIndex: 0, // joueur qui reçoit le téléphone
@@ -70,9 +71,12 @@ function go(changes = {}) {
 }
 
 const title = (text, props = {}) => h('h1', { tabIndex: -1, ...props }, text);
-const longest = (text) => Math.max(4, ...text.split(/[ -]+/).map((w) => w.length));
+// Règle la taille des grands textes : selon le mot le plus long, ou la longueur totale d'une phrase.
+const longest = (text) => Math.max(4, text.length / 4, ...text.split(/[ -]+/).map((w) => w.length));
 const inGame = (id) => state.game.players.find((p) => p.id === id);
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+const allCategories = () =>
+  (state.pairs.length ? [{ id: 'perso', label: 'Vos mots', pairs: state.pairs }, ...CATEGORIES] : CATEGORIES);
 
 /* ---------- Joueurs ---------- */
 
@@ -173,7 +177,7 @@ function settingsScreen() {
     knowsHint.textContent = knows
       ? 'Chacun voit son rôle avec son mot.'
       : "L'imposteur voit son mot sans savoir qu'il est différent.";
-    const none = !CATEGORIES.some((c) => !state.hiddenCategories.includes(c.id));
+    const none = !allCategories().some((c) => !state.hiddenCategories.includes(c.id));
     start.disabled = none;
     start.textContent = none ? 'Choisis au moins une catégorie' : 'Distribuer les mots';
   };
@@ -184,7 +188,7 @@ function settingsScreen() {
     draw();
   } });
 
-  const categories = CATEGORIES.map((c) => {
+  const categories = allCategories().map((c) => {
     const box = h('input', { type: 'checkbox', checked: !state.hiddenCategories.includes(c.id), onchange: () => {
       state.hiddenCategories = state.hiddenCategories.filter((id) => id !== c.id);
       if (!box.checked) state.hiddenCategories.push(c.id);
@@ -201,7 +205,9 @@ function settingsScreen() {
       stepper('whites', 'Mr White'),
       h('label', { className: 'row switch' }, h('h2', {}, "L'imposteur connaît son rôle"), knows),
       knowsHint),
-    h('div', { className: 'card' }, h('h2', {}, 'Catégories de mots'), h('div', { className: 'choices' }, categories)),
+    h('div', { className: 'card stack' }, h('h2', {}, 'Catégories de mots'), h('div', { className: 'choices' }, categories),
+      h('button', { className: 'secondary', onclick: () => go({ screen: 'words' }) },
+        state.pairs.length ? 'Ajouter ou retirer vos mots' : 'Ajouter vos mots')),
     h('div', { className: 'stack push' },
       start,
       h('button', { className: 'link', onclick: () => go({ screen: 'players' }) }, 'Changer les joueurs')));
@@ -210,13 +216,76 @@ function settingsScreen() {
 }
 
 function startGame() {
-  const selected = CATEGORIES.map((c) => c.id).filter((id) => !state.hiddenCategories.includes(id));
+  const categories = allCategories();
+  const selected = categories.map((c) => c.id).filter((id) => !state.hiddenCategories.includes(id));
   if (!selected.length) return go({ screen: 'settings' });
-  const { pair, used } = pickPair(CATEGORIES, selected, state.used);
+  const { pair, used } = pickPair(categories, selected, state.used);
   go({
     screen: 'deal', used, game: createGame(state.players, state.settings, pair),
     dealIndex: 0, peekId: null, outId: null, missed: null, won: null,
   });
+}
+
+/* ---------- Mots des joueurs ---------- */
+
+function wordsScreen() {
+  const field = (label, enterKeyHint) => h('input', {
+    className: 'field', maxLength: 40, placeholder: label, 'aria-label': label,
+    autocomplete: 'off', autocapitalize: 'sentences', spellcheck: false, enterKeyHint,
+  });
+  const first = field('Un mot', 'next');
+  const second = field('Un mot proche', 'done');
+  const error = h('p', { className: 'error', role: 'alert' });
+  const added = h('p', { role: 'status' });
+  const count = h('span', {});
+  const list = h('ul', { className: 'list', hidden: true });
+  // La liste reste cachée au départ : celui qui ajoute ses mots ne voit pas ceux des autres.
+  const toggle = h('button', { className: 'secondary', onclick: () => { list.hidden = !list.hidden; draw(); } });
+  const card = h('div', { className: 'card stack' },
+    h('div', { className: 'row' }, h('h2', {}, 'Combinaisons ajoutées'), count), list, toggle);
+
+  const draw = () => {
+    list.replaceChildren(...state.pairs.map((p) => h('li', {},
+      h('span', {}, p.join(' / ')),
+      h('button', { className: 'remove', ariaLabel: `Supprimer ${p.join(' / ')}`, onclick: () =>
+        ask('Supprimer cette combinaison ?', p.join(' / '), 'Supprimer', () => {
+          state.pairs = state.pairs.filter((q) => q !== p);
+          added.textContent = '';
+          save();
+          draw();
+        }) }, icon('remove')))));
+    count.textContent = state.pairs.length;
+    card.hidden = !state.pairs.length;
+    toggle.textContent = list.hidden ? 'Voir les mots' : 'Cacher les mots';
+  };
+
+  const add = (event) => {
+    event.preventDefault();
+    // « Suivant » sur le clavier du téléphone mène au second mot.
+    if (document.activeElement === first && first.value.trim() && !second.value.trim()) return second.focus();
+    const result = checkPair(first.value, second.value, allCategories().flatMap((c) => c.pairs));
+    error.textContent = result.error ?? '';
+    added.textContent = result.error ? '' : 'Combinaison ajoutée.';
+    if (result.error) return (first.value.trim() ? second : first).focus();
+    state.pairs = [...state.pairs, result.pair];
+    state.hiddenCategories = state.hiddenCategories.filter((id) => id !== 'perso');
+    first.value = '';
+    second.value = '';
+    save();
+    draw();
+    first.focus();
+  };
+
+  draw();
+  return h('section', { className: 'screen' },
+    h('div', { className: 'stack' },
+      title('Vos mots'),
+      h('p', {}, "Écrivez deux mots proches. L'un ira aux civils, l'autre à l'imposteur.")),
+    h('form', { className: 'stack', onsubmit: add }, first, second, h('button', { className: 'primary' }, 'Ajouter')),
+    error,
+    added,
+    card,
+    h('button', { className: 'secondary push', onclick: () => go({ screen: 'settings' }) }, 'Retour aux réglages'));
 }
 
 /* ---------- Distribution ---------- */
@@ -225,7 +294,7 @@ function secretFor(player) {
   const white = player.role === 'white';
   const word = white ? ROLE.white : player.word;
   const role = player.role === 'impostor' ? 'Tu es imposteur. Ton mot :' : 'Tu es dans les civils. Ton mot :';
-  const letter = white ? 'W' : player.word[0];
+  const letter = white ? 'W' : [...player.word][0];
   return [
     h('span', { className: 'corner', ariaHidden: 'true' }, letter),
     h('span', { className: 'corner', ariaHidden: 'true' }, letter),
@@ -400,11 +469,11 @@ function endScreen() {
 }
 
 const SCREENS = {
-  players: playersScreen, settings: settingsScreen, deal: dealScreen, peek: peekScreen,
+  players: playersScreen, settings: settingsScreen, words: wordsScreen, deal: dealScreen, peek: peekScreen,
   round: roundScreen, forgot: forgotScreen, out: outScreen, end: endScreen,
 };
 
-if (!SCREENS[state.screen] || (!state.game && !['players', 'settings'].includes(state.screen))) state.screen = 'players';
+if (!SCREENS[state.screen] || (!state.game && !['players', 'settings', 'words'].includes(state.screen))) state.screen = 'players';
 if (state.players.length < MIN_PLAYERS && !state.game) state.screen = 'players';
 go();
 

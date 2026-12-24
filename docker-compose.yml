@@ -8,7 +8,3 @@ services:
     restart: unless-stopped
     ports:
       - "8090:80"
-    # Private jokes gardées sur le NAS, hors de GitHub.
-    # Créer d'abord le fichier private-jokes.js à cet endroit, puis décommenter :
-    # volumes:
-    #   - /volume1/docker/imposteur/private-jokes.js:/usr/share/nginx/html/private-jokes.js:ro

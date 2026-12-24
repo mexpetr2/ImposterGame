@@ -2,7 +2,7 @@
 // pour l'ouverture suivante.
 const CACHE = 'imposteur';
 const FILES = [
-  './', 'style.css', 'app.js', 'game.js', 'words.js', 'private-jokes.js',
+  './', 'style.css', 'app.js', 'game.js', 'words.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

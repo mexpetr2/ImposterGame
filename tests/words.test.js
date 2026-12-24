@@ -6,8 +6,7 @@ import { guessMatches } from '../game.js';
 const pairs = CATEGORIES.flatMap((c) => c.pairs);
 
 test('environ 200 paires, toutes complètes', () => {
-  const classic = CATEGORIES.filter((c) => c.id !== 'private').flatMap((c) => c.pairs);
-  assert.ok(classic.length >= 200, `${classic.length} paires`);
+  assert.ok(pairs.length >= 200, `${pairs.length} paires`);
   for (const p of pairs) {
     assert.equal(p.length, 2);
     assert.ok(p.every((w) => typeof w === 'string' && w.trim() === w && w), JSON.stringify(p));

@@ -1,7 +1,5 @@
-import { PRIVATE_JOKES } from './private-jokes.js';
-
 // Chaque paire contient deux mots proches. Le jeu tire au hasard celui des civils.
-const CLASSIC = [
+export const CATEGORIES = [
   {
     id: 'bouffe',
     label: 'Bouffe',
@@ -321,8 +319,3 @@ const CLASSIC = [
     ],
   },
 ];
-
-export const CATEGORIES = [
-  { id: 'private', label: 'Private jokes', pairs: PRIVATE_JOKES },
-  ...CLASSIC,
-].filter((c) => c.pairs.length > 0);

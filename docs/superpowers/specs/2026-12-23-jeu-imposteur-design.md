@@ -13,7 +13,7 @@ Jouer à l'imposteur entre amis avec un seul téléphone qui tourne, avec une ba
 - Le nombre d'imposteurs et de Mr White est réglable.
 - L'imposteur reçoit un mot proche de celui des civils.
 - Un interrupteur avant la partie dit si l'imposteur connaît son rôle ou non.
-- Une base de mots basique est fournie. Les mots des private jokes seront donnés ensuite.
+- Une base de mots basique est fournie. Les private jokes sont ajoutées par les joueurs dans l'application.
 
 ## Approches
 
@@ -45,16 +45,17 @@ Jouer à l'imposteur entre amis avec un seul téléphone qui tourne, avec une ba
 
 - Environ 200 paires en français, rangées par catégories.
 - Une paire déjà jouée ne revient pas avant que les catégories choisies soient épuisées.
-- Les private jokes forment leur propre catégorie, dans un fichier à part, jouable seule ou mélangée. La catégorie reste masquée tant qu'elle est vide.
+- Les joueurs ajoutent leurs propres combinaisons dans l'application (décision du 24/12/2026). Elles forment la catégorie « Vos mots », jouable seule ou mélangée, masquée tant qu'elle est vide.
+- La liste des combinaisons ajoutées est cachée par défaut, pour ne pas dévoiler les mots des autres.
 
 ## Hors périmètre
 
-Scores cumulés, chronomètre, jeu à plusieurs téléphones, ajout de mots depuis le téléphone.
+Scores cumulés, chronomètre, jeu à plusieurs téléphones.
 
 ## Contraintes
 
-- Aucune donnée envoyée : les noms restent sur le téléphone.
-- Mise en ligne seulement avec l'accord de Clément. Les private jokes seraient lisibles par toute personne ayant l'adresse.
+- Aucune donnée envoyée : les noms et les combinaisons ajoutées restent sur le téléphone.
+- Mise en ligne seulement avec l'accord de Clément.
 
 ## Laissé au constructeur
 
